@@ -1,13 +1,14 @@
 from llm import LLM
 from trajectory import Trajectory
 from response import Response
+from memory import Memory
 
 class TinyAgent:
     """A minimal, modular and educational agent framework"""
 
-    def __init__(self, llm: LLM):
+    def __init__(self, llm: LLM, memory: Memory):
         self.llm = llm 
-        self.memory = None # Chapter 4 will add memory
+        self.memory = memory
         self.tools = None # CHapter 5 will add tools
         self.planner = None # Chapter 06 will add planning
 
@@ -16,13 +17,14 @@ class TinyAgent:
     
     def run(self, task: str) -> str:
         """Run the agent on a task"""
+        self.memory.add("user", content=task)
         self.trajectory.initialise(task)
         return self._step(task=task)
 
     def _step(self, task: str) -> str:
         """Perform a single step"""
-        messages = [{"role" : "user", "content" : task}]
-        response: Response = self.llm.generate(messages=messages)
+        response: Response = self.llm.generate(self.memory.get_messages())
+        self.memory.add(role="assistant", content=response.content)
         self.trajectory.add(response)
         return response.content
 
@@ -35,10 +37,17 @@ class TinyAgent:
 # api_key = os.environ['GEMINI_API_KEY']
 llm = LLM(model="google/gemma-4-31b-it", api_key='OPENROUTER_API_KEY', 
           base_url="https://openrouter.ai/api/v1")
-agent = TinyAgent(llm=llm)
-response = agent.run("What is 2 + 2 ?")
-print(response)
- 
-# Generate a `Response` dataclass
-# response = llm.generate([{"role": "user", "content": "Hi! How's life?"}])
-# print(response)
+
+# Use Case1: Add memory to the agent
+memory = Memory()
+agent_with_memory = TinyAgent(llm=llm, memory=memory)
+
+# First query
+first_response = agent_with_memory.run("Hi! I am Ankur!")
+print(first_response)
+
+print(f"\n\n\n\***************")
+
+second_response = agent_with_memory.run("Do you know my name ?")
+print(second_response)
+
